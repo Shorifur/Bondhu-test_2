@@ -53,11 +53,11 @@ export function CreateCommunitySheet() {
       headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       body: formData,
     });
-    if (!res.ok) return undefined;
-    const data = await res.json();
-    const payload = data?.data ?? data;
-    return payload?.id || payload?.url;
-  };
+      if (!res.ok) return undefined;
+      const data = await res.json();
+      const payload = data?.data ?? data;
+      return payload?.url;
+    };
 
   const handleSubmit = async () => {
     if (!name.trim() || !category) return;

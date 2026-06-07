@@ -15,7 +15,46 @@ const CATEGORIES_EN = ['All', 'Food', 'Clothing', 'Electronics', 'Handicrafts', 
 const CONDITIONS = ['সব', 'নতুন', 'ব্যবহৃত'];
 
 /* ── Product Card ── */
-function ProductCard({ product, onToggleWishlist, isWishlisted }: { product: any; onToggleWishlist?: () => void; isWishlisted?: boolean }) {
+interface ShopProduct {
+  id: string;
+  title: string;
+  price: number;
+  originalPrice?: number | null;
+  images?: string[];
+  category?: string;
+  condition?: string;
+  isSold?: boolean;
+  shop?: ShopSummary;
+}
+
+interface ShopSummary {
+  handle: string;
+  name: string;
+  category?: string | null;
+  coverUrl?: string | null;
+  logoUrl?: string | null;
+  followerCount?: number;
+  isVerified?: boolean;
+  district?: { nameBn?: string | null } | null;
+  products?: ShopProduct[];
+  _count?: { orders?: number };
+}
+
+interface ShopOrder {
+  id: string;
+  totalAmount: number;
+  status: string;
+  product?: ShopProduct | null;
+  shop?: ShopSummary | null;
+}
+
+interface WishlistItem {
+  id: string;
+  productId?: string;
+  product?: ShopProduct;
+}
+
+function ProductCard({ product, onToggleWishlist, isWishlisted }: { product: ShopProduct; onToggleWishlist?: () => void; isWishlisted?: boolean }) {
   const router = useRouter();
   const discount = product.originalPrice && product.originalPrice > product.price
     ? Math.round((1 - product.price / product.originalPrice) * 100) : 0;
@@ -60,7 +99,7 @@ function ProductCard({ product, onToggleWishlist, isWishlisted }: { product: any
           <span className="text-sm font-bold font-bangla" style={{ background: 'linear-gradient(135deg, #7C3AED, #A78BFA)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
             ৳{Number(product.price).toLocaleString('bn-BD')}
           </span>
-          {product.originalPrice > product.price && (
+          {product.originalPrice != null && product.originalPrice > product.price && (
             <span className="text-[10px] text-[#9B8FC0] line-through">৳{Number(product.originalPrice).toLocaleString('bn-BD')}</span>
           )}
         </div>
@@ -100,6 +139,92 @@ function ShopSkeleton() {
   );
 }
 
+function ShopProfileSkeleton() {
+  return (
+    <div className="space-y-4 animate-pulse">
+      <div className="glass-card p-4">
+        <div className="h-24 rounded-xl bg-[#F5F2FF] mb-3" />
+        <div className="flex items-center gap-3">
+          <div className="w-14 h-14 rounded-xl bg-[#F5F2FF] -mt-8 border-2 border-white" />
+          <div className="flex-1 space-y-2">
+            <div className="h-4 bg-[#F5F2FF] rounded w-1/2" />
+            <div className="h-3 bg-[#F5F2FF] rounded w-1/3" />
+          </div>
+          <div className="h-8 bg-[#F5F2FF] rounded-xl w-20" />
+        </div>
+        <div className="grid grid-cols-3 gap-2 mt-4 pt-3 border-t border-[#DDD6F3]/50">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="space-y-2">
+              <div className="h-4 bg-[#F5F2FF] rounded mx-auto w-8" />
+              <div className="h-3 bg-[#F5F2FF] rounded mx-auto w-12" />
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="h-12 bg-[#F5F2FF] rounded-2xl" />
+    </div>
+  );
+}
+
+function OrderListSkeleton() {
+  return (
+    <div className="space-y-3 animate-pulse">
+      {[1, 2, 3].map((i) => (
+        <div key={i} className="glass-card p-4">
+          <div className="flex items-center gap-3">
+            <div className="w-14 h-14 rounded-xl bg-[#F5F2FF]" />
+            <div className="flex-1 min-w-0 space-y-2">
+              <div className="h-3.5 bg-[#F5F2FF] rounded w-2/3" />
+              <div className="h-3 bg-[#F5F2FF] rounded w-1/3" />
+              <div className="h-3 bg-[#F5F2FF] rounded w-20" />
+            </div>
+            <div className="h-6 bg-[#F5F2FF] rounded-full w-16" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ShopEmptyState({
+  variant,
+  title,
+  description,
+  cta,
+  onAction,
+}: {
+  variant: 'products' | 'search' | 'myshop' | 'orders' | 'wishlist';
+  title: string;
+  description: string;
+  cta?: string;
+  onAction?: () => void;
+}) {
+  const Icon =
+    variant === 'myshop' ? Store :
+    variant === 'orders' ? ClipboardList :
+    variant === 'wishlist' ? Heart :
+    variant === 'search' ? Search :
+    Package;
+
+  return (
+    <div className="flex flex-col items-center justify-center py-16 px-6 text-center bg-white border border-[#F0EBF8] rounded-2xl">
+      <div className="w-14 h-14 rounded-2xl bg-[#F5F2FF] flex items-center justify-center mb-4">
+        <Icon className="w-7 h-7 text-[#7C3AED]" />
+      </div>
+      <h3 className="font-extrabold text-[#0F0A1E] text-base">{title}</h3>
+      <p className="text-sm text-[#6B5E8A] mt-1 max-w-xs">{description}</p>
+      {cta && onAction && (
+        <button
+          onClick={onAction}
+          className="mt-5 px-5 py-2.5 text-white text-sm font-bold rounded-2xl bondhu-gradient shadow-md"
+        >
+          {cta}
+        </button>
+      )}
+    </div>
+  );
+}
+
 export default function ShopPage() {
   const router = useRouter();
   const { user } = useAuthStore();
@@ -117,44 +242,49 @@ export default function ShopPage() {
   ];
 
   // Fetch real products
-  const { data: productsData, isLoading: productsLoading } = useQuery({
+  const { data: productsData, isLoading: productsLoading } = useQuery<ShopProduct[]>({
     queryKey: ['shop-products', selectedCategory, searchQuery],
     queryFn: async () => {
       try {
         const params = new URLSearchParams();
         if (selectedCategory !== 'সব') params.set('category', selectedCategory);
         if (searchQuery) params.set('q', searchQuery);
-        const res = await api.get(`marketplace/products?${params}`, { silent: true });
-        return (res as unknown as { data: { data: unknown[] } })?.data?.data || [];
+        const res = await api.get<{ data?: ShopProduct[] }>(`marketplace/products?${params}`, { silent: true });
+        return res.data?.data || [];
       } catch { return []; }
     },
   });
 
   // Check if user already has a shop
-  const { data: myShop } = useQuery({
+  const { data: myShop, isLoading: myShopLoading } = useQuery<ShopSummary | null>({
     queryKey: ['my-shop'],
     queryFn: async () => {
-      try { const res = await api.get('shops/mine', { silent: true }); return (res as unknown as { data: { data: unknown } })?.data?.data || null; }
+      try {
+        const res = await api.get<ShopSummary | { data?: ShopSummary }>('shops/mine', { silent: true });
+        const payload = res.data;
+        if (!payload) return null;
+        return 'handle' in payload ? payload : payload.data || null;
+      }
       catch { return null; }
     },
     enabled: !!user?.id,
   });
 
   // Orders
-  const { data: ordersData } = useQuery({
+  const { data: ordersData, isLoading: ordersLoading } = useQuery<ShopOrder[]>({
     queryKey: ['my-orders'],
     queryFn: async () => {
-      try { const res = await api.get('orders/mine', { silent: true }); return (res as unknown as { data: { data: unknown[] } })?.data?.data || []; }
+      try { const res = await api.get<{ data?: ShopOrder[] }>('orders/mine', { silent: true }); return res.data?.data || []; }
       catch { return []; }
     },
     enabled: activeTab === 'orders' && !!user?.id,
   });
 
   // Wishlist
-  const { data: wishlistData } = useQuery({
+  const { data: wishlistData, isLoading: wishlistLoading } = useQuery<WishlistItem[]>({
     queryKey: ['wishlist'],
     queryFn: async () => {
-      try { const res = await api.get('marketplace/wishlist', { silent: true }); return (res as unknown as { data: { data: unknown[] } })?.data?.data || []; }
+      try { const res = await api.get<{ data?: WishlistItem[] }>('marketplace/wishlist', { silent: true }); return res.data?.data || []; }
       catch { return []; }
     },
     enabled: activeTab === 'wishlist' && !!user?.id,
@@ -174,7 +304,7 @@ export default function ShopPage() {
   const isLoading = activeTab === 'all' && productsLoading;
 
   // Filter products client-side for now
-  const filteredProducts = products.filter((p: any) => {
+  const filteredProducts = products.filter((p) => {
     if (selectedCategory !== 'সব') {
       const idx = CATEGORIES.indexOf(selectedCategory);
       const enCat = idx >= 0 ? CATEGORIES_EN[idx] : selectedCategory;
@@ -248,14 +378,19 @@ export default function ShopPage() {
 
           {isLoading ? <ShopSkeleton /> : (
             <div className="grid grid-cols-2 gap-3 px-3 pt-1">
-              {filteredProducts.length > 0 ? filteredProducts.map((product: any) => (
+              {filteredProducts.length > 0 ? filteredProducts.map((product) => (
                 <ProductCard key={product.id} product={product}
-                  isWishlisted={wishlist.some((w: any) => w.productId === product.id)}
+                  isWishlisted={wishlist.some((w) => w.productId === product.id)}
                   onToggleWishlist={() => toggleWishlist.mutate(product.id)} />
               )) : (
-                <div className="col-span-2 text-center py-16">
-                  <span className="text-5xl">📦</span>
-                  <p className="text-sm text-[#6B5E8A] font-bangla mt-4">কোনো পণ্য পাওয়া যায়নি</p>
+                <div className="col-span-2">
+                  <ShopEmptyState
+                    variant={searchQuery ? 'search' : 'products'}
+                    title={searchQuery ? 'No matching products' : 'No products found'}
+                    description={searchQuery ? 'Try a different search or clear your search text.' : 'Products from local shops will appear here.'}
+                    cta={searchQuery ? 'Clear Search' : undefined}
+                    onAction={searchQuery ? () => setSearchQuery('') : undefined}
+                  />
                 </div>
               )}
             </div>
@@ -266,7 +401,9 @@ export default function ShopPage() {
       {/* ═══════ MY SHOP TAB ═══════ */}
       {activeTab === 'myshop' && (
         <div className="px-4 py-4">
-          {myShop ? (
+          {myShopLoading ? (
+            <ShopProfileSkeleton />
+          ) : myShop ? (
             <div className="space-y-4">
               {/* Shop header card */}
               <div className="glass-card p-4">
@@ -308,28 +445,30 @@ export default function ShopPage() {
               </button>
 
               {/* My products grid */}
-              {myShop.products?.length > 0 ? (
+              {(myShop.products?.length ?? 0) > 0 ? (
                 <div className="grid grid-cols-2 gap-3">
-                  {myShop.products.map((product: any) => (
+                  {(myShop.products ?? []).map((product) => (
                     <ProductCard key={product.id} product={{ ...product, shop: myShop }} />
                   ))}
                 </div>
               ) : (
-                <div className="text-center py-8">
-                  <p className="text-sm text-[#9B8FC0] font-bangla">এখনো কোনো পণ্য যোগ করা হয়নি</p>
-                </div>
+                <ShopEmptyState
+                  variant="products"
+                  title="No products in your shop"
+                  description="Add your first product so buyers can find it."
+                  cta="Add Product"
+                  onAction={() => router.push(`/shop/${myShop.handle}/manage`)}
+                />
               )}
             </div>
           ) : (
-            <div className="text-center py-16 px-6">
-              <div className="text-6xl mb-4">🏪</div>
-              <h3 className="font-extrabold text-[#0F0A1E] text-base font-bangla mb-2">আপনার এখনো কোনো দোকান নেই</h3>
-              <p className="text-sm text-[#6B5E8A] font-bangla mb-6 leading-relaxed">আপনার পণ্য বিক্রি করতে প্রথমে একটি দোকান তৈরি করুন। সম্পূর্ণ বিনামূল্যে!</p>
-              <button onClick={() => router.push('/shop/create-shop')}
-                className="px-6 py-3 text-white text-sm font-bold rounded-2xl bondhu-gradient shadow-md font-bangla">
-                🏪 দোকান তৈরি করুন
-              </button>
-            </div>
+            <ShopEmptyState
+              variant="myshop"
+              title="No shop yet"
+              description="Create a shop before listing products for sale."
+              cta="Create Shop"
+              onAction={() => router.push('/shop/create-shop')}
+            />
           )}
         </div>
       )}
@@ -337,7 +476,7 @@ export default function ShopPage() {
       {/* ═══════ ORDERS TAB ═══════ */}
       {activeTab === 'orders' && (
         <div className="px-4 py-4 space-y-3">
-          {orders.length > 0 ? orders.map((order: any) => (
+          {ordersLoading ? <OrderListSkeleton /> : orders.length > 0 ? orders.map((order) => (
             <div key={order.id} className="glass-card p-4">
               <div className="flex items-center gap-3">
                 <div className="w-14 h-14 rounded-xl bg-[#F5F2FF] overflow-hidden flex items-center justify-center">
@@ -357,13 +496,13 @@ export default function ShopPage() {
               </div>
             </div>
           )) : (
-            <div className="text-center py-16">
-              <span className="text-5xl">📦</span>
-              <p className="text-sm text-[#6B5E8A] font-bangla mt-4">কোনো অর্ডার নেই</p>
-              <button onClick={() => setActiveTab('all')} className="mt-4 px-5 py-2.5 text-white text-sm font-bold rounded-2xl bondhu-gradient shadow-md font-bangla">
-                কেনাকাটা শুরু করুন
-              </button>
-            </div>
+            <ShopEmptyState
+              variant="orders"
+              title="No orders yet"
+              description="Orders you place or receive will appear here."
+              cta="Browse Products"
+              onAction={() => setActiveTab('all')}
+            />
           )}
         </div>
       )}
@@ -371,18 +510,21 @@ export default function ShopPage() {
       {/* ═══════ WISHLIST TAB ═══════ */}
       {activeTab === 'wishlist' && (
         <div className="px-3 pt-2">
-          {wishlist.length > 0 ? (
+          {wishlistLoading ? <ShopSkeleton /> : wishlist.length > 0 ? (
             <div className="grid grid-cols-2 gap-3">
-              {wishlist.map((item: any) => (
-                <ProductCard key={item.id} product={item.product || item} isWishlisted={true}
+              {wishlist.map((item) => (
+                <ProductCard key={item.id} product={item.product || (item as unknown as ShopProduct)} isWishlisted={true}
                   onToggleWishlist={() => toggleWishlist.mutate(item.productId || item.id)} />
               ))}
             </div>
           ) : (
-            <div className="text-center py-16">
-              <span className="text-5xl">🤍</span>
-              <p className="text-sm text-[#6B5E8A] font-bangla mt-4">সংরক্ষিত পণ্য নেই</p>
-            </div>
+            <ShopEmptyState
+              variant="wishlist"
+              title="No saved products"
+              description="Products you save will appear here for quick access."
+              cta="Browse Products"
+              onAction={() => setActiveTab('all')}
+            />
           )}
         </div>
       )}

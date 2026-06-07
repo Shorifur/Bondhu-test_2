@@ -171,7 +171,7 @@ export class MessagesService {
     await this.prisma.directMessage.updateMany({
       where: {
         conversationId,
-        receiverId: userId,
+        senderId: { not: userId },
         isRead: false,
       },
       data: { isRead: true, readAt: new Date() },

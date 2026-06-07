@@ -422,7 +422,7 @@ export default function SettingsPage() {
                     )}
                   >
                     <div className="flex items-center gap-3">
-                      {item.icon && <item.icon className={cn("w-4 h-4", (item as any).danger ? "text-red-500" : "text-muted-foreground")} />}
+                      {'icon' in item && item.icon && <item.icon className={cn("w-4 h-4", (item as any).danger ? "text-red-500" : "text-muted-foreground")} />}
                       <div>
                         <p className={cn("font-medium text-sm", (item as any).danger && "text-red-600")}>{item.label}</p>
                         <p className="text-xs text-muted-foreground font-bangla">{item.labelBn}</p>

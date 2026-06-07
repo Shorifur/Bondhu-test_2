@@ -7,11 +7,18 @@ import type { AuthResponse } from '@/services/auth.service';
 interface User {
   id: string;
   phoneNumber: string;
+  phoneVerified?: boolean;
+  createdAt?: string;
   profile?: {
     id: string;
     handle: string;
     displayName: string;
     avatarUrl?: string | null;
+    coverUrl?: string | null;
+    bio?: string | null;
+    websiteUrl?: string | null;
+    whatsappNumber?: string | null;
+    isPrivate?: boolean;
     language: string;
     theme: string;
     fontScale: string;

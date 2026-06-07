@@ -28,6 +28,82 @@ const categories = [
   'Other',
 ];
 
+function CommunitiesSkeleton() {
+  return (
+    <div className="space-y-3 animate-pulse">
+      {[1, 2, 3, 4].map((i) => (
+        <div key={i} className="w-full flex items-start gap-3 p-4 bg-card border rounded-2xl">
+          <div className="w-14 h-14 rounded-xl bg-[#F5F2FF] shrink-0" />
+          <div className="flex-1 min-w-0 space-y-2 pt-1">
+            <div className="h-4 bg-[#F5F2FF] rounded w-1/2" />
+            <div className="h-3 bg-[#F5F2FF] rounded w-4/5" />
+            <div className="flex items-center gap-3 pt-1">
+              <div className="h-3 bg-[#F5F2FF] rounded w-20" />
+              <div className="h-3 bg-[#F5F2FF] rounded w-24" />
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function CommunitiesEmptyState({
+  mode,
+  search,
+  category,
+  onCreate,
+  onClearSearch,
+}: {
+  mode: 'search' | 'category' | 'all';
+  search: string;
+  category: string;
+  onCreate: () => void;
+  onClearSearch: () => void;
+}) {
+  const title =
+    mode === 'search'
+      ? 'No matching communities'
+      : mode === 'category'
+        ? `No ${category} communities yet`
+        : 'No communities yet';
+  const description =
+    mode === 'search'
+      ? `Nothing matched "${search.trim()}". Try a different search or clear it.`
+      : 'Start a community for your area, interest, or group.';
+
+  return (
+    <div className="flex flex-col items-center justify-center py-16 px-6 text-center bg-card border rounded-2xl">
+      <div className="w-14 h-14 rounded-2xl bg-bondhu-green/10 flex items-center justify-center mb-4">
+        {mode === 'search' ? (
+          <Search className="w-7 h-7 text-bondhu-green" />
+        ) : (
+          <Users className="w-7 h-7 text-bondhu-green" />
+        )}
+      </div>
+      <h2 className="text-base font-bold text-foreground">{title}</h2>
+      <p className="text-sm text-muted-foreground mt-1 max-w-xs">{description}</p>
+      <div className="flex items-center gap-2 mt-5">
+        {mode === 'search' && (
+          <button
+            onClick={onClearSearch}
+            className="px-4 py-2 rounded-xl text-sm font-semibold bg-muted text-muted-foreground hover:bg-muted/80 transition-colors"
+          >
+            Clear Search
+          </button>
+        )}
+        <button
+          onClick={onCreate}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-bondhu-green text-white hover:opacity-90 transition-opacity"
+        >
+          <Plus className="w-4 h-4" />
+          Create Community
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function CommunitiesPage() {
   const router = useRouter();
   const { openSheet } = useUIStore();
@@ -47,6 +123,8 @@ export default function CommunitiesPage() {
     c.name.toLowerCase().includes(search.toLowerCase()) ||
     (c.description || '').toLowerCase().includes(search.toLowerCase())
   ) || [];
+  const hasSearch = search.trim().length > 0;
+  const emptyMode = hasSearch ? 'search' : activeCategory === 'ALL' ? 'all' : 'category';
 
   return (
     <div className="py-4 space-y-4">
@@ -89,59 +167,61 @@ export default function CommunitiesPage() {
 
       {/* Loading */}
       {isLoading && (
-        <div className="space-y-3 animate-pulse">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-20 bg-[#F5F2FF] rounded-2xl" />
-          ))}
-        </div>
+        <CommunitiesSkeleton />
       )}
 
       {/* Error */}
       {isError && !isLoading && <ErrorState onRetry={refetch} />}
 
       {/* List */}
-      {!isLoading && !isError && <div className="space-y-3">
-        {filtered.map((community, i) => (
-          <motion.button
-            key={community.id}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.05 }}
-            onClick={() => router.push(`/communities/${community.slug}`)}
-            className="w-full flex items-start gap-3 p-4 bg-card border rounded-2xl hover:bg-muted/50 transition-colors text-left"
-          >
-            <div className="w-14 h-14 rounded-xl bg-bondhu-green/10 flex items-center justify-center shrink-0 overflow-hidden">
-              {community.avatarUrl ? (
-                <img src={community.avatarUrl} alt="" className="w-full h-full object-cover" />
-              ) : (
-                <Users className="w-7 h-7 text-bondhu-green" />
-              )}
-            </div>
-            <div className="flex-1 min-w-0">
-              <h3 className="font-semibold truncate">{community.name}</h3>
-              <p className="text-sm text-muted-foreground line-clamp-1">{community.description}</p>
-              <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">
-                <span className="flex items-center gap-1">
-                  <Users className="w-3 h-3" />
-                  {community.memberCount} members
-                </span>
-                <span className="flex items-center gap-1">
-                  <MapPin className="w-3 h-3" />
-                  {community.category}
-                </span>
-              </div>
-            </div>
-          </motion.button>
-        ))}
-      </div>
-
-        {filtered.length === 0 && (
-          <div className="text-center py-12 text-muted-foreground">
-            <Users className="w-12 h-12 mx-auto mb-3 opacity-30" />
-            <p>No communities found</p>
+      {!isLoading && !isError && (
+        <>
+          <div className="space-y-3">
+            {filtered.map((community, i) => (
+              <motion.button
+                key={community.id}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: i * 0.05 }}
+                onClick={() => router.push(`/communities/${community.slug}`)}
+                className="w-full flex items-start gap-3 p-4 bg-card border rounded-2xl hover:bg-muted/50 transition-colors text-left"
+              >
+                <div className="w-14 h-14 rounded-xl bg-bondhu-green/10 flex items-center justify-center shrink-0 overflow-hidden">
+                  {community.avatarUrl ? (
+                    <img src={community.avatarUrl} alt="" className="w-full h-full object-cover" />
+                  ) : (
+                    <Users className="w-7 h-7 text-bondhu-green" />
+                  )}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h3 className="font-semibold truncate">{community.name}</h3>
+                  <p className="text-sm text-muted-foreground line-clamp-1">{community.description}</p>
+                  <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">
+                    <span className="flex items-center gap-1">
+                      <Users className="w-3 h-3" />
+                      {community.memberCount} members
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <MapPin className="w-3 h-3" />
+                      {community.category}
+                    </span>
+                  </div>
+                </div>
+              </motion.button>
+            ))}
           </div>
-        )}
-      </div>}
+
+          {filtered.length === 0 && (
+            <CommunitiesEmptyState
+              mode={emptyMode}
+              search={search}
+              category={activeCategory}
+              onCreate={() => openSheet('createCommunity')}
+              onClearSearch={() => setSearch('')}
+            />
+          )}
+        </>
+      )}
     </div>
   );
 }

@@ -68,13 +68,13 @@ export default function MoreBottomSheet({ isOpen, onClose }: MoreBottomSheetProp
                   key={item.label}
                   onClick={() => handleNavigate(item.href)}
                   className="flex flex-col items-center gap-1.5 p-3 rounded-2xl transition-all active:scale-95 hover:brightness-95"
-                  style={{ backgroundColor: item.bg }}
+                  style={{ backgroundColor: item.bg, color: item.color }}
                 >
-                  <item.icon size={26} style={{ color: item.color }} />
-                  <span className="text-[11px] font-semibold leading-tight text-center" style={{ color: item.color }}>
+                  <item.icon size={26} />
+                  <span className="text-[11px] font-semibold leading-tight text-center">
                     {item.label}
                   </span>
-                  <span className="text-[10px] font-bangla leading-tight text-center opacity-60" style={{ color: item.color }}>
+                  <span className="text-[10px] font-bangla leading-tight text-center opacity-60">
                     {item.labelBn}
                   </span>
                 </button>

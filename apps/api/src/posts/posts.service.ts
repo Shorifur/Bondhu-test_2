@@ -2,7 +2,7 @@ import { Injectable, NotFoundException, ForbiddenException, BadRequestException 
 import { PrismaService } from '../common/services/prisma.service';
 import { RedisService } from '../common/services/redis.service';
 import type { CreatePostDto, UpdatePostDto, ReactToPostDto, FeedQueryDto } from './dto/posts.dto';
-import { ReactionType, VisibilityScope } from '@prisma/client';
+import { FundraiserCategory, ReactionType, VisibilityScope } from '@prisma/client';
 
 @Injectable()
 export class PostsService {
@@ -25,6 +25,36 @@ export class PostsService {
       },
       include: { user: { include: { profile: true } }, mediaAssets: true, hashtags: { include: { hashtag: true } } },
     });
+
+    // Handle Poll
+    if (dto.poll) {
+      await this.prisma.poll.create({
+        data: {
+          postId: post.id,
+          expiresAt: new Date(dto.poll.expiresAt),
+          options: {
+            create: dto.poll.options.map((opt, index) => ({
+              text: opt,
+              orderIndex: index,
+            })),
+          },
+        },
+      });
+    }
+
+    // Handle Fundraiser
+    if (dto.fundraiser) {
+      await this.prisma.fundraiser.create({
+        data: {
+          creatorId: userId,
+          title: dto.fundraiser.title,
+          description: dto.content || dto.fundraiser.title,
+          goalAmount: dto.fundraiser.goal,
+          expiresAt: new Date(dto.fundraiser.endDate),
+          category: dto.fundraiser.category || FundraiserCategory.OTHER,
+        },
+      });
+    }
 
     // Link media assets
     if (dto.mediaAssetIds?.length) {

@@ -8,17 +8,42 @@ import { Share2, MessageCircle, Heart, MapPin, Store, ArrowLeft, ShieldCheck } f
 import { api } from '@/lib/api';
 import { formatTimeAgo } from '@/lib/utils';
 
+interface ProductDetail {
+  id: string;
+  title: string;
+  description?: string | null;
+  price: number;
+  originalPrice?: number | null;
+  images?: string[];
+  category: string;
+  condition: string;
+  deliveryType?: string | null;
+  deliveryCharge?: number | null;
+  isNegotiable?: boolean;
+  createdAt: string;
+  shop?: {
+    handle?: string | null;
+    name?: string | null;
+    logoUrl?: string | null;
+    followerCount?: number;
+    isVerified?: boolean;
+    district?: { nameBn?: string | null } | null;
+  } | null;
+}
+
 export default function ProductDetailPage() {
   const { id } = useParams();
   const router = useRouter();
   const [activePhoto, setActivePhoto] = useState(0);
 
-  const { data: productData, isLoading } = useQuery({
+  const { data: productData, isLoading } = useQuery<ProductDetail | null>({
     queryKey: ['product', id],
     queryFn: async () => {
       try {
-        const res = await api.get(`marketplace/products/${id}`, { silent: true });
-        return (res as unknown as { data: { data: unknown } })?.data?.data || null;
+        const res = await api.get<ProductDetail | { data?: ProductDetail }>(`marketplace/products/${id}`, { silent: true });
+        const payload = res.data;
+        if (!payload) return null;
+        return 'id' in payload ? payload : payload.data || null;
       } catch { return null; }
     },
   });
@@ -47,6 +72,7 @@ export default function ProductDetailPage() {
     );
   }
 
+  const images = product.images ?? [];
   const discount = product.originalPrice && product.originalPrice > product.price
     ? Math.round((1 - product.price / product.originalPrice) * 100) : 0;
 
@@ -55,8 +81,8 @@ export default function ProductDetailPage() {
       {/* Photo carousel */}
       <div className="relative bg-white">
         <div className="aspect-square overflow-hidden">
-          {product.images?.length > 0 ? (
-            <img src={product.images[activePhoto]} alt={product.title} className="w-full h-full object-cover" />
+          {images.length > 0 ? (
+            <img src={images[activePhoto]} alt={product.title} className="w-full h-full object-cover" />
           ) : (
             <div className="w-full h-full bg-[#F5F2FF] flex items-center justify-center">
               <span className="text-6xl">📦</span>
@@ -77,9 +103,9 @@ export default function ProductDetailPage() {
         </button>
 
         {/* Photo dots */}
-        {product.images?.length > 1 && (
+        {images.length > 1 && (
           <div className="absolute bottom-3 left-0 right-0 flex justify-center gap-1.5">
-            {product.images.map((_: any, i: number) => (
+            {images.map((_, i) => (
               <button key={i} onClick={() => setActivePhoto(i)}
                 className={`h-2 rounded-full transition-all ${i === activePhoto ? 'bg-[#5B21B6] w-5' : 'bg-white/60 w-2'}`} />
             ))}
@@ -93,9 +119,9 @@ export default function ProductDetailPage() {
       </div>
 
       {/* Thumbnails */}
-      {product.images?.length > 1 && (
+      {images.length > 1 && (
         <div className="flex gap-2 p-3 bg-white overflow-x-auto scrollbar-hide">
-          {product.images.map((img: string, i: number) => (
+          {images.map((img, i) => (
             <button key={i} onClick={() => setActivePhoto(i)}
               className={`w-14 h-14 rounded-xl overflow-hidden flex-shrink-0 border-2 transition-all ${i === activePhoto ? 'border-[#5B21B6]' : 'border-transparent'}`}>
               <img src={img} alt="" className="w-full h-full object-cover" />
@@ -111,7 +137,7 @@ export default function ProductDetailPage() {
             <span className="text-2xl font-black font-bangla" style={{ background: 'linear-gradient(135deg, #5B21B6, #0D9488)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
               ৳ {Number(product.price).toLocaleString('bn-BD')}
             </span>
-            {product.originalPrice > product.price && (
+            {product.originalPrice != null && product.originalPrice > product.price && (
               <span className="text-sm text-[#9B8FC0] line-through">৳ {Number(product.originalPrice).toLocaleString('bn-BD')}</span>
             )}
             {product.isNegotiable && (

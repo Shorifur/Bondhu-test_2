@@ -58,10 +58,19 @@ export class CreatePostDto {
 
   @ApiPropertyOptional()
   @IsOptional()
+  poll?: {
+    options: string[];
+    expiresAt: string;
+  };
+
+  @ApiPropertyOptional()
+  @IsOptional()
   fundraiser?: {
+    title: string;
     goal: number;
     endDate: string;
     beneficiary: string;
+    category?: any;
   };
 }
 
@@ -89,4 +98,19 @@ export class FeedQueryDto {
   @IsOptional()
   @IsNumber()
   limit?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsNumber()
+  lat?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsNumber()
+  lng?: number;
+
+  @ApiPropertyOptional({ default: 10 })
+  @IsOptional()
+  @IsNumber()
+  radius?: number; // in km
 }

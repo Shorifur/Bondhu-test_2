@@ -17,6 +17,27 @@ import { formatNumber, cn } from '@/lib/utils';
 import { PostCard } from '@/components/feed/PostCard';
 import type { UserProfile, Post } from '@bondhu/shared-types';
 
+type ApiList<T> = T[] | { data?: T[] };
+
+interface ProfileShop {
+  handle: string;
+  name: string;
+}
+
+interface ProfileProduct {
+  id: string;
+}
+
+interface ProfileJob {
+  id: string;
+  title: string;
+  company?: { name?: string | null } | null;
+  isActive?: boolean;
+  salaryMin?: number | null;
+  salaryMax?: number | null;
+  _count?: { applications?: number };
+}
+
 /* ── i18n Dictionary ── */
 const DICT = {
   bn: {
@@ -109,6 +130,85 @@ function ProfileSkeleton() {
   );
 }
 
+function PostListSkeleton() {
+  return (
+    <div className="space-y-3 animate-pulse">
+      {[1, 2, 3].map((i) => (
+        <div key={i} className="glass-card p-4 space-y-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-[#F5F2FF] rounded-full" />
+            <div className="flex-1 space-y-2">
+              <div className="h-3 bg-[#F5F2FF] rounded w-1/3" />
+              <div className="h-2.5 bg-[#F5F2FF] rounded w-1/4" />
+            </div>
+          </div>
+          <div className="space-y-2">
+            <div className="h-3 bg-[#F5F2FF] rounded" />
+            <div className="h-3 bg-[#F5F2FF] rounded w-5/6" />
+          </div>
+          <div className="flex gap-2 pt-2">
+            <div className="h-7 bg-[#F5F2FF] rounded-full w-16" />
+            <div className="h-7 bg-[#F5F2FF] rounded-full w-16" />
+            <div className="h-7 bg-[#F5F2FF] rounded-full w-16" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function MediaGridSkeleton() {
+  return (
+    <div className="grid grid-cols-3 gap-1 animate-pulse">
+      {[1, 2, 3, 4, 5, 6].map((i) => (
+        <div key={i} className="aspect-square bg-[#F5F2FF] rounded-lg" />
+      ))}
+    </div>
+  );
+}
+
+function ShopTabSkeleton() {
+  return (
+    <div className="space-y-4 animate-pulse">
+      <div className="glass-card p-3 flex items-center gap-3">
+        <div className="w-12 h-12 bg-[#F5F2FF] rounded-xl" />
+        <div className="flex-1 space-y-2">
+          <div className="h-3 bg-[#F5F2FF] rounded w-1/2" />
+          <div className="h-2.5 bg-[#F5F2FF] rounded w-1/4" />
+        </div>
+        <div className="h-3 bg-[#F5F2FF] rounded w-16" />
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        {[1, 2].map((i) => (
+          <div key={i} className="h-28 bg-[#F5F2FF] rounded-2xl" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function JobsTabSkeleton() {
+  return (
+    <div className="space-y-3 animate-pulse">
+      {[1, 2, 3].map((i) => (
+        <div key={i} className="glass-card p-4 space-y-3">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex-1 space-y-2">
+              <div className="h-3 bg-[#F5F2FF] rounded w-2/3" />
+              <div className="h-2.5 bg-[#F5F2FF] rounded w-1/3" />
+            </div>
+            <div className="h-6 bg-[#F5F2FF] rounded-full w-16" />
+          </div>
+          <div className="flex gap-3">
+            <div className="h-3 bg-[#F5F2FF] rounded w-24" />
+            <div className="h-3 bg-[#F5F2FF] rounded w-20" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function ProfilePage() {
   const router = useRouter();
   const { user, setUser } = useAuthStore();
@@ -143,8 +243,8 @@ export default function ProfilePage() {
     queryFn: async () => {
       if (!user?.id) return [];
       const res = await postService.getUserPosts(user.id, 1, 50);
-      const raw = res.data as unknown;
-      const posts = Array.isArray(raw) ? raw : raw?.data ?? [];
+      const raw = res.data as ApiList<Post>;
+      const posts = Array.isArray(raw) ? raw : raw.data ?? [];
       return posts.map((p: Post) => ({
         ...p,
         user: p.user || {
@@ -152,7 +252,7 @@ export default function ProfilePage() {
           displayName: user.profile?.displayName || 'User',
           handle: user.profile?.handle || 'user',
           avatarUrl: user.profile?.avatarUrl || null,
-        },
+        } as UserProfile,
       }));
     },
     enabled: !!user?.id,
@@ -163,8 +263,8 @@ export default function ProfilePage() {
     queryFn: async () => {
       if (!user?.id) return [];
       const res = await postService.getBookmarkedPosts(1, 50);
-      const raw = res.data as unknown;
-      return Array.isArray(raw) ? raw : raw?.data ?? [];
+      const raw = res.data as ApiList<Post>;
+      return Array.isArray(raw) ? raw : raw.data ?? [];
     },
     enabled: !!user?.id && activeTab === 'saved',
   });
@@ -178,21 +278,21 @@ export default function ProfilePage() {
     enabled: !!user?.id,
   });
 
-  const { data: myShop } = useQuery({
+  const { data: myShop, isLoading: myShopLoading } = useQuery({
     queryKey: ['my-shop', user?.id],
-    queryFn: async () => { try { const res = await api.get('shops/mine'); return (res.data as unknown) || null; } catch { return null; } },
+    queryFn: async () => { try { const res = await api.get<ProfileShop>('shops/mine'); return res.data || null; } catch { return null; } },
     enabled: !!user?.id && activeTab === 'shop',
   });
 
-  const { data: myShopProducts } = useQuery({
+  const { data: myShopProducts, isLoading: myShopProductsLoading } = useQuery({
     queryKey: ['my-shop-products', user?.id],
-    queryFn: async () => { try { const res = await api.get('marketplace/my-items'); return (res.data as unknown)?.data || []; } catch { return []; } },
+    queryFn: async () => { try { const res = await api.get<{ data?: ProfileProduct[] }>('marketplace/my-items'); return res.data?.data || []; } catch { return []; } },
     enabled: !!user?.id && activeTab === 'shop',
   });
 
-  const { data: myJobs } = useQuery({
+  const { data: myJobs, isLoading: myJobsLoading } = useQuery({
     queryKey: ['my-jobs', user?.id],
-    queryFn: async () => { try { const res = await api.get('jobs/my-posts'); return (res.data as unknown)?.data || []; } catch { return []; } },
+    queryFn: async () => { try { const res = await api.get<{ data?: ProfileJob[] }>('jobs/my-posts'); return res.data?.data || []; } catch { return []; } },
     enabled: !!user?.id && activeTab === 'jobs',
   });
 
@@ -274,6 +374,7 @@ export default function ProfilePage() {
   ];
 
   const ShopTabContent = () => {
+    if (myShopLoading || myShopProductsLoading) return <ShopTabSkeleton />;
     if (!myShop) return <EmptyState icon="🏪" text={lang === 'bn' ? 'আপনার এখনো কোনো দোকান নেই' : 'No shop yet'} textEn="No shop yet" cta={lang === 'bn' ? 'দোকান তৈরি করুন' : 'Create Shop'} href="/shop/create" router={router} />;
     return (
       <div className="space-y-4">
@@ -291,11 +392,12 @@ export default function ProfilePage() {
   };
 
   const JobsTabContent = () => {
+    if (myJobsLoading) return <JobsTabSkeleton />;
     const jobs = myJobs || [];
     if (jobs.length === 0) return <EmptyState icon="💼" text={lang === 'bn' ? 'কোনো চাকরির পোস্ট নেই' : 'No job posts'} textEn="No job posts yet" cta={lang === 'bn' ? 'চাকরি পোস্ট করুন' : 'Post a Job'} href="/jobs/post" router={router} />;
     return (
       <div className="space-y-3">
-        {jobs.map((job: any) => (
+        {jobs.map((job) => (
           <div key={job.id} onClick={() => router.push(`/jobs/${job.id}`)} className="p-4 glass-card-hover cursor-pointer">
             <div className="flex items-start justify-between gap-2">
               <div>
@@ -442,9 +544,7 @@ export default function ProfilePage() {
 
       {/* ═══════ TAB CONTENT ═══════ */}
       {isLoading ? (
-        <div className="space-y-3">
-          {[1, 2, 3].map((i) => <div key={i} className="h-24 bg-[#F5F2FF] rounded-xl animate-pulse" />)}
-        </div>
+        activeTab === 'media' ? <MediaGridSkeleton /> : <PostListSkeleton />
       ) : activeTab === 'posts' ? (
         <div className="space-y-4">
           {textPosts.length > 0 && textPosts.map((post: Post) => <PostCard key={post.id} post={post} />)}

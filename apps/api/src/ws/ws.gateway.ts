@@ -8,7 +8,7 @@ import {
   ConnectedSocket,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
-import { Logger, UseGuards } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../common/services/prisma.service';
@@ -40,54 +40,39 @@ export class WsGateway implements OnGatewayConnection, OnGatewayDisconnect {
   ) {}
 
   async handleConnection(client: AuthenticatedSocket) {
+    const token = (client.handshake.auth?.token as string) || (client.handshake.query.token as string);
+    if (!token) {
+      this.logger.warn(`Connection rejected: missing token for socket ${client.id}`);
+      client.disconnect();
+      return;
+    }
+
+    const userId = await this.authenticateToken(token, client);
+    if (!userId) {
+      client.disconnect();
+      return;
+    }
+
+    client.userId = userId;
+
+    // Track socket locally before any best-effort presence writes.
+    if (!this.userSockets.has(userId)) {
+      this.userSockets.set(userId, new Set());
+    }
+    this.userSockets.get(userId)!.add(client.id);
+
     try {
-      const token = (client.handshake.auth?.token as string) || (client.handshake.query.token as string);
-      if (!token) {
-        client.disconnect();
-        return;
-      }
-
-      let userId: string;
-
-      if (
-        process.env.NODE_ENV !== 'production' &&
-        token === DEV_TOKEN
-      ) {
-        await getOrCreateDevUser(this.prisma);
-        userId = DEV_USER_ID;
-      } else {
-        const payload = this.jwt.verify(token, {
-          secret: this.config.get<string>('app.jwtSecret'),
-        });
-
-        if (payload.type !== 'access') {
-          client.disconnect();
-          return;
-        }
-
-        userId = payload.sub;
-      }
-
-      client.userId = userId;
-
-      // Track socket
-      if (!this.userSockets.has(userId)) {
-        this.userSockets.set(userId, new Set());
-      }
-      this.userSockets.get(userId)!.add(client.id);
-
       // Update presence
       await this.redis.set(`presence:${userId}`, { status: 'online', lastSeenAt: new Date().toISOString() }, 300);
       await this.redis.getClient().sadd('presence:online', userId);
-
-      // Join personal room
-      client.join(`user:${userId}`);
-
-      this.logger.debug(`Client connected: ${client.id} (user: ${userId})`);
     } catch (err) {
-      this.logger.warn(`Connection rejected: ${err}`);
-      client.disconnect();
+      this.logger.warn(`Presence sync skipped for socket ${client.id}: ${err instanceof Error ? err.message : String(err)}`);
     }
+
+    // Join personal room regardless of Redis availability.
+    client.join(`user:${userId}`);
+
+    this.logger.debug(`Client connected: ${client.id} (user: ${userId})`);
   }
 
   async handleDisconnect(client: AuthenticatedSocket) {
@@ -98,8 +83,12 @@ export class WsGateway implements OnGatewayConnection, OnGatewayDisconnect {
       sockets.delete(client.id);
       if (sockets.size === 0) {
         this.userSockets.delete(client.userId);
-        await this.redis.set(`presence:${client.userId}`, { status: 'offline', lastSeenAt: new Date().toISOString() }, 300);
-        await this.redis.getClient().srem('presence:online', client.userId);
+        try {
+          await this.redis.set(`presence:${client.userId}`, { status: 'offline', lastSeenAt: new Date().toISOString() }, 300);
+          await this.redis.getClient().srem('presence:online', client.userId);
+        } catch (err) {
+          this.logger.warn(`Presence cleanup skipped for user ${client.userId}: ${err instanceof Error ? err.message : String(err)}`);
+        }
       }
     }
 
@@ -244,5 +233,35 @@ export class WsGateway implements OnGatewayConnection, OnGatewayDisconnect {
   // Public method for other services to emit events
   emitToUser(userId: string, event: string, data: unknown) {
     this.server.to(`user:${userId}`).emit(event, data);
+  }
+
+  private async authenticateToken(token: string, client: AuthenticatedSocket): Promise<string | null> {
+    try {
+      const jwtSecret = this.config.get<string>('JWT_SECRET') || this.config.get<string>('app.jwtSecret');
+
+      if (process.env.NODE_ENV !== 'production' && token === DEV_TOKEN) {
+        await getOrCreateDevUser(this.prisma);
+        return DEV_USER_ID;
+      }
+
+      if (!jwtSecret) {
+        this.logger.error(`Connection rejected: JWT secret is not configured for socket ${client.id}`);
+        return null;
+      }
+
+      const payload = this.jwt.verify<{ sub?: string; type?: string }>(token, {
+        secret: jwtSecret,
+      });
+
+      if (payload.type !== 'access' || !payload.sub) {
+        this.logger.warn(`Connection rejected: invalid token type for socket ${client.id}`);
+        return null;
+      }
+
+      return payload.sub;
+    } catch (err) {
+      this.logger.warn(`Connection rejected for socket ${client.id}: ${err instanceof Error ? err.message : String(err)}`);
+      return null;
+    }
   }
 }

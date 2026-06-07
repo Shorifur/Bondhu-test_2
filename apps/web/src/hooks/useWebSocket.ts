@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef, useCallback, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { ENV } from '@/lib/env';
 import { useAuthStore } from '@/stores/authStore';
@@ -11,6 +11,7 @@ import type { DirectMessage, Conversation } from '@bondhu/shared-types';
 
 export function useWebSocket() {
   const socketRef = useRef<Socket | null>(null);
+  const [isConnected, setIsConnected] = useState(false);
   const { tokens, isAuthenticated, user } = useAuthStore();
   const addMessage = useChatStore((s) => s.addMessage);
   const setTyping = useChatStore((s) => s.setTyping);
@@ -26,11 +27,10 @@ export function useWebSocket() {
       path: '/ws',
       auth: { token: tokens.accessToken },
       query: { token: tokens.accessToken },
-      transports: ['websocket'],
+      transports: ['polling', 'websocket'],
       reconnection: true,
-      reconnectionAttempts: 10,
-      reconnectionDelay: 1000,
-      reconnectionDelayMax: 10000,
+      reconnectionAttempts: 5,
+      reconnectionDelay: 2000,
     });
 
     socketRef.current = socket;
@@ -38,6 +38,7 @@ export function useWebSocket() {
     // Connection events
     socket.on('connect', () => {
       console.log('[WS] Connected');
+      setIsConnected(true);
       // Join all conversation rooms
       const conversations = useChatStore.getState().conversations;
       conversations.forEach((c) => {
@@ -47,6 +48,7 @@ export function useWebSocket() {
 
     socket.on('disconnect', (reason) => {
       console.log('[WS] Disconnected:', reason);
+      setIsConnected(false);
     });
 
     let errorCount = 0;
@@ -114,12 +116,14 @@ export function useWebSocket() {
     return () => {
       socket.disconnect();
       socketRef.current = null;
+      setIsConnected(false);
     };
   }, [tokens?.accessToken, isAuthenticated, user?.id, addMessage, setTyping, addOnlineUser, removeOnlineUser]);
 
   const disconnect = useCallback(() => {
     socketRef.current?.disconnect();
     socketRef.current = null;
+    setIsConnected(false);
   }, []);
 
   const emit = useCallback((event: string, data?: unknown) => {
@@ -160,7 +164,7 @@ export function useWebSocket() {
 
   return {
     socket: socketRef.current,
-    isConnected: !!socketRef.current?.connected,
+    isConnected,
     emit,
     sendMessage,
     startTyping,

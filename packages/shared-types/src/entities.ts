@@ -81,6 +81,7 @@ export interface Post {
   reactionCount: number;
   shareCount: number;
   bookmarkCount: number;
+  viewCount?: number;
   score: number;
   createdAt: string;
   user?: UserProfile;

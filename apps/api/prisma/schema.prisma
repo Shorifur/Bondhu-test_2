@@ -12,7 +12,7 @@ datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
   directUrl = env("DIRECT_DATABASE_URL")
-
+  extensions = [postgis]
 }
 
 // ================================================================
@@ -28,6 +28,7 @@ model District {
   longitude   Decimal?      @db.Decimal(11, 8)
   geoLocationLat Float? @map("geo_location_lat")
   geoLocationLng Float? @map("geo_location_lng")
+  location    Unsupported("geography(Point, 4326)")?
   subDistricts SubDistrict[]
   posts       Post[]
   users       UserProfile[]
@@ -143,6 +144,7 @@ model UserProfile {
   subDistrictId     Int?            @map("sub_district_id")
   geoLocationLat    Float? @map("geo_location_lat")
   geoLocationLng    Float? @map("geo_location_lng")
+  location          Unsupported("geography(Point, 4326)")?
   visibility        VisibilityScope @default(PUBLIC)
   verificationType  VerificationType? @map("verification_type")
   isVerified        Boolean         @default(false) @map("is_verified")
@@ -245,6 +247,7 @@ model Post {
   subDistrictId   Int?            @map("sub_district_id")
   geoLocationLat  Float? @map("geo_location_lat")
   geoLocationLng  Float? @map("geo_location_lng")
+  location        Unsupported("geography(Point, 4326)")?
   visibility      VisibilityScope @default(PUBLIC)
   isPinned        Boolean         @default(false) @map("is_pinned")
   isArchived      Boolean         @default(false) @map("is_archived")

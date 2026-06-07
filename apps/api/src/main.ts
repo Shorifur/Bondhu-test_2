@@ -5,6 +5,7 @@ import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import helmet from 'helmet';
 import compression from 'compression';
 import cookieParser from 'cookie-parser';
+import * as Sentry from '@sentry/nestjs';
 import { AppModule } from './app.module';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
@@ -16,6 +17,16 @@ function getCorsOrigins(): string | string[] | boolean {
   if (process.env.NODE_ENV === 'production') return true; // Allow all in prod (use with API key auth)
   return ['http://localhost:3000', 'http://127.0.0.1:3000'];
 }
+
+const sentryDsn = process.env.SENTRY_DSN;
+
+Sentry.init({
+  dsn: sentryDsn,
+  enabled: !!sentryDsn,
+  environment: process.env.SENTRY_ENVIRONMENT || process.env.NODE_ENV,
+  tracesSampleRate: Number(process.env.SENTRY_TRACES_SAMPLE_RATE ?? '0.1'),
+  sendDefaultPii: false,
+});
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
@@ -31,6 +42,7 @@ async function bootstrap() {
   const configService = app.get(ConfigService);
   const logger = app.get(LoggerService);
   app.useLogger(logger);
+  app.getHttpAdapter().getInstance().set('trust proxy', 1);
 
   // Security middleware
   app.use(helmet({

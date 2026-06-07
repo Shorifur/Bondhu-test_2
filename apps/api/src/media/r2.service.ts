@@ -10,6 +10,18 @@ export interface UploadResult {
   mimeType: string;
 }
 
+const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
+const ALLOWED_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'video/mp4',
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+]);
+
 @Injectable()
 export class R2Service {
   private s3: S3Client;
@@ -37,33 +49,21 @@ export class R2Service {
     }
   }
 
-  /**
-   * Upload a file to Cloudflare R2
-   * Falls back to placeholder URL if R2 is not configured
-   */
-  async uploadFile(file: Express.Multer.File, folder: string = 'media'): Promise<UploadResult> {
+  async uploadFile(file: Express.Multer.File | undefined, folder: string = 'media'): Promise<UploadResult> {
+    this.validateFile(file);
+
+    const safeFolder = this.sanitizeFolder(folder);
+    const safeName = this.sanitizeFileName(file.originalname);
+    const key = `${safeFolder}/${uuidv4()}-${safeName}`;
+
     if (!this.enabled) {
-      // R2 not configured — return placeholder
       return {
-        url: `https://placehold.co/600x400/5B21B6/FFFFFF?text=${encodeURIComponent(folder)}`,
-        key: uuidv4(),
+        url: `https://placehold.co/600x400/5B21B6/FFFFFF?text=${encodeURIComponent(safeFolder)}`,
+        key,
         sizeBytes: file.size,
         mimeType: file.mimetype,
       };
     }
-
-    // Validate file
-    const maxSize = 10 * 1024 * 1024; // 10MB
-    if (file.size > maxSize) {
-      throw new BadRequestException('File too large. Max 10MB.');
-    }
-
-    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4'];
-    if (!allowedTypes.includes(file.mimetype)) {
-      throw new BadRequestException(`Invalid file type: ${file.mimetype}. Allowed: ${allowedTypes.join(', ')}`);
-    }
-
-    const key = `${folder}/${uuidv4()}-${file.originalname.replace(/[^a-zA-Z0-9.-]/g, '_')}`;
 
     await this.s3.send(
       new PutObjectCommand({
@@ -72,7 +72,7 @@ export class R2Service {
         Body: file.buffer,
         ContentType: file.mimetype,
         Metadata: {
-          originalName: file.originalname,
+          originalName: safeName,
           uploadedAt: new Date().toISOString(),
         },
       }),
@@ -90,9 +90,6 @@ export class R2Service {
     };
   }
 
-  /**
-   * Delete a file from R2
-   */
   async deleteFile(key: string): Promise<void> {
     if (!this.enabled) return;
 
@@ -104,10 +101,37 @@ export class R2Service {
     );
   }
 
-  /**
-   * Check if R2 is properly configured
-   */
   isEnabled(): boolean {
     return this.enabled;
+  }
+
+  private validateFile(file?: Express.Multer.File): asserts file is Express.Multer.File {
+    if (!file) {
+      throw new BadRequestException('File is required.');
+    }
+
+    if (!file.buffer?.length) {
+      throw new BadRequestException('Uploaded file is empty.');
+    }
+
+    if (file.size > MAX_FILE_SIZE_BYTES) {
+      throw new BadRequestException('File too large. Max 10MB.');
+    }
+
+    if (!ALLOWED_MIME_TYPES.has(file.mimetype)) {
+      throw new BadRequestException(`Invalid file type: ${file.mimetype}.`);
+    }
+  }
+
+  private sanitizeFolder(folder: string) {
+    return folder
+      .split('/')
+      .map((part) => part.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64))
+      .filter(Boolean)
+      .join('/') || 'media';
+  }
+
+  private sanitizeFileName(fileName: string) {
+    return fileName.replace(/[^a-zA-Z0-9.-]/g, '_').slice(0, 120) || 'upload';
   }
 }

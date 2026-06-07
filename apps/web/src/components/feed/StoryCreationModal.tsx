@@ -49,6 +49,7 @@ export function StoryCreationModal({ isOpen, onClose, onSuccess }: StoryCreation
   const uploadImage = async (file: File): Promise<string | null> => {
     const formData = new FormData();
     formData.append('file', file);
+    formData.append('folder', 'stories');
     const token = api.getToken();
     const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'}/v1/media/upload`, {
       method: 'POST',
@@ -57,7 +58,7 @@ export function StoryCreationModal({ isOpen, onClose, onSuccess }: StoryCreation
     });
     if (!res.ok) return null;
     const data = await res.json();
-    return data?.data?.url || data?.url || null;
+    return data?.data?.id || data?.id || null;
   };
 
   const handleSubmit = async () => {
@@ -65,31 +66,24 @@ export function StoryCreationModal({ isOpen, onClose, onSuccess }: StoryCreation
     setIsSubmitting(true);
 
     try {
-      let mediaUrl: string | undefined;
+      let mediaAssetId: string | undefined;
 
       if (storyType === 'image' && imagePreview) {
         const response = await fetch(imagePreview);
         const blob = await response.blob();
         const file = new File([blob], 'story.jpg', { type: 'image/jpeg' });
-        mediaUrl = await uploadImage(file) || undefined;
+        mediaAssetId = await uploadImage(file) || undefined;
       }
 
       // Build payload matching backend DTO exactly — only include expected fields
-      let payload: Record<string, any>;
-      if (storyType === 'text') {
-        payload = {
-          type: 'TEXT',
-          content: textContent.trim(),
-          gradient: selectedGradient,
-          textColor: selectedTextColor,
-        };
-      } else {
-        payload = {
-          type: 'IMAGE',
-          mediaUrl,
-          // Do NOT include content, gradient, textColor for IMAGE type
-        };
+      if (storyType === 'image' && !mediaAssetId) {
+        throw new Error('Image upload failed');
       }
+
+      const payload: Record<string, any> = {
+        type: 'STANDARD',
+        mediaAssetIds: mediaAssetId ? [mediaAssetId] : undefined,
+      };
 
       await api.post('stories', payload);
       onSuccess?.();

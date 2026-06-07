@@ -13,6 +13,7 @@ import type { Post } from '@bondhu/shared-types';
 import type { NewsItem } from '@/components/feed/NewsCard';
 import { fetchBangladeshNews } from '@/lib/api/news';
 import NewsCard from '@/components/feed/NewsCard';
+import { Compass, PenSquare } from 'lucide-react';
 
 
 const filterChips = [
@@ -23,6 +24,116 @@ const filterChips = [
   { id: 'trending' as const, label: 'Trending', labelBn: 'ট্রেন্ডিং' },
   { id: 'nearby' as const, label: 'Nearby', labelBn: 'কাছাকাছি' },
 ];
+
+function StoryRailSkeleton() {
+  return (
+    <div className="flex gap-3 overflow-hidden">
+      {[...Array(6)].map((_, i) => (
+        <div key={i} className="flex flex-col items-center gap-2 shrink-0">
+          <div className="w-16 h-16 rounded-2xl bg-[#F5F2FF] animate-pulse" />
+          <div className="h-2.5 w-12 rounded bg-[#F5F2FF] animate-pulse" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function PostCardSkeleton({ hasMedia = false }: { hasMedia?: boolean }) {
+  return (
+    <div className="glass-card p-4 md:p-5 animate-pulse">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <div className="w-10 h-10 rounded-full bg-[#F5F2FF]" />
+          <div className="space-y-2">
+            <div className="h-3 w-28 rounded bg-[#F5F2FF]" />
+            <div className="h-2.5 w-20 rounded bg-[#F5F2FF]" />
+          </div>
+        </div>
+        <div className="h-8 w-8 rounded-full bg-[#F5F2FF]" />
+      </div>
+      <div className="mt-4 space-y-2">
+        <div className="h-3 rounded bg-[#F5F2FF]" />
+        <div className="h-3 w-11/12 rounded bg-[#F5F2FF]" />
+        <div className="h-3 w-2/3 rounded bg-[#F5F2FF]" />
+      </div>
+      {hasMedia && <div className="mt-4 aspect-[4/3] rounded-2xl bg-[#F5F2FF]" />}
+      <div className="mt-4 pt-3 border-t border-white/40 flex items-center justify-between">
+        <div className="flex gap-3">
+          <div className="h-8 w-14 rounded-xl bg-[#F5F2FF]" />
+          <div className="h-8 w-14 rounded-xl bg-[#F5F2FF]" />
+          <div className="h-8 w-14 rounded-xl bg-[#F5F2FF]" />
+        </div>
+        <div className="h-8 w-8 rounded-xl bg-[#F5F2FF]" />
+      </div>
+    </div>
+  );
+}
+
+function FeedEmptyState({
+  activeTab,
+  onCreate,
+  onExplore,
+}: {
+  activeTab: string;
+  onCreate: () => void;
+  onExplore: () => void;
+}) {
+  const copy: Record<string, { title: string; subtitle: string }> = {
+    latest: {
+      title: 'No recent posts yet',
+      subtitle: 'New posts from Bangladesh will appear here as people share.',
+    },
+    local: {
+      title: 'No local posts yet',
+      subtitle: 'Add your district in settings or start the first local conversation.',
+    },
+    friends: {
+      title: 'No friend posts yet',
+      subtitle: 'Follow people you know to build a more personal feed.',
+    },
+    trending: {
+      title: 'Nothing is trending yet',
+      subtitle: 'Popular posts and conversations will appear here.',
+    },
+    nearby: {
+      title: 'No nearby posts yet',
+      subtitle: 'Nearby posts will show once location-based activity is available.',
+    },
+    foryou: {
+      title: 'No posts yet',
+      subtitle: 'Create a post or explore people and communities to shape your feed.',
+    },
+  };
+  const state = copy[activeTab] || copy.foryou;
+
+  return (
+    <div className="px-4 py-16">
+      <div className="mx-auto max-w-sm text-center">
+        <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#F5F2FF] text-[#5B21B6]">
+          <PenSquare className="h-7 w-7" />
+        </div>
+        <h2 className="text-base font-extrabold text-[#0F0A1E]">{state.title}</h2>
+        <p className="mt-2 text-sm leading-6 text-[#6B5E8A]">{state.subtitle}</p>
+        <div className="mt-5 flex items-center justify-center gap-2">
+          <button
+            onClick={onCreate}
+            className="inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-bold text-white bondhu-gradient"
+          >
+            <PenSquare className="h-4 w-4" />
+            Create
+          </button>
+          <button
+            onClick={onExplore}
+            className="inline-flex items-center gap-2 rounded-2xl border border-[#DDD6F3] bg-white px-4 py-2.5 text-sm font-bold text-[#5B21B6]"
+          >
+            <Compass className="h-4 w-4" />
+            Explore
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function HomePage() {
   const router = useRouter();
@@ -79,6 +190,7 @@ export default function HomePage() {
 
   const lastElementRef = useInfiniteScroll(loadMore, hasMore[activeTab] ?? true, isLoadingMore);
   const currentPosts = posts[activeTab] || [];
+  const isInitialLoading = isLoading && currentPosts.length === 0;
 
   // Mix news into feed every 4th post (NO cricket scores here — sports section only)
   const mixedFeed = (() => {
@@ -100,7 +212,7 @@ export default function HomePage() {
     <div className="min-h-screen pb-20 lg:pb-0">
       {/* Stories Row */}
       <div className="px-4 py-3 border-b border-[#DDD6F3] bg-white/50">
-        <StoryBar />
+        {isInitialLoading ? <StoryRailSkeleton /> : <StoryBar />}
       </div>
 
       {/* Filter Chips */}

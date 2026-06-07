@@ -14,7 +14,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useUIStore } from '@/stores/uiStore';
 import { cn, formatNumber, formatTimeAgo } from '@/lib/utils';
 import { districts, getDistrictById } from '@/lib/districts';
-import type { Community } from '@bondhu/shared-types';
+import { Community, CommunityRole } from '@bondhu/shared-types';
 
 const roleBadges: Record<string, { label: string; color: string; icon: any }> = {
   OWNER: { label: 'Owner', color: 'bg-yellow-100 text-yellow-700', icon: Crown },
@@ -166,12 +166,13 @@ export default function CommunityDetailPage() {
     );
   }
 
-  const isMember = !!community.myRole;
+  const myRole = community.myRole;
+  const isMember = !!myRole;
   const canJoin = !isMember && community.joinType === 'OPEN';
-  const isAdmin = (community.myRole as string) === 'OWNER' || (community.myRole as string) === 'ADMIN';
-  const isOwner = (community.myRole as string) === 'OWNER';
-  const isModerator = (community.myRole as string) === 'MODERATOR';
-  const isSecretary = (community.myRole as string) === 'SECRETARY';
+  const isAdmin = myRole === CommunityRole.OWNER || myRole === CommunityRole.ADMIN;
+  const isOwner = myRole === CommunityRole.OWNER;
+  const isModerator = myRole === CommunityRole.MODERATOR;
+  const isSecretary = myRole === CommunityRole.SECRETARY;
   const canManage = isAdmin || isModerator || isSecretary;
   const district = getDistrictById(community.districtId || 0);
 
@@ -300,9 +301,9 @@ export default function CommunityDetailPage() {
               Verified
             </span>
           )}
-          {isMember && community.myRole && (
-            <span className={cn('px-2 py-1 rounded-lg font-medium text-xs', roleBadges[community.myRole]?.color)}>
-              {roleBadges[community.myRole]?.label}
+          {isMember && myRole && (
+            <span className={cn('px-2 py-1 rounded-lg font-medium text-xs', roleBadges[myRole]?.color)}>
+              {roleBadges[myRole]?.label}
             </span>
           )}
         </div>

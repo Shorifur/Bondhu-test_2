@@ -6,6 +6,7 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { Response } from 'express';
+import * as Sentry from '@sentry/nestjs';
 import type { ApiResponse } from '@bondhu/shared-types';
 import { LoggerService } from '../services/logger.service';
 
@@ -27,6 +28,10 @@ export class HttpExceptionFilter implements ExceptionFilter {
       exception instanceof HttpException
         ? (exception.getResponse() as { message?: string | string[] }).message || exception.message
         : 'Internal server error';
+
+    if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
+      Sentry.captureException(exception);
+    }
 
     const errorResponse: ApiResponse = {
       success: false,

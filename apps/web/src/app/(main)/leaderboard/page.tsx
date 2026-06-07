@@ -9,6 +9,15 @@ import { useAuthStore } from '@/stores/authStore';
 
 const RANK_COLORS = ['#FFD700', '#C0C0C0', '#CD7F32'];
 
+interface LeaderboardEntry {
+  rank?: number;
+  displayName: string;
+  points: number;
+  weeklyChange?: number;
+  district?: string;
+  postCount?: number;
+}
+
 const BADGES = [
   { min: 0, max: 500, label: 'Bronze', labelBn: 'ব্রোঞ্জ', color: '#CD7F32' },
   { min: 501, max: 2000, label: 'Silver', labelBn: 'রৌপ্য', color: '#C0C0C0' },
@@ -19,6 +28,64 @@ const BADGES = [
 
 function getBadge(points: number) {
   return BADGES.find((b) => points >= b.min && points <= b.max) || BADGES[0];
+}
+
+function LeaderboardSkeleton() {
+  return (
+    <div className="px-4 pt-4 space-y-4 animate-pulse">
+      <div>
+        <div className="h-4 bg-white rounded w-20 mb-3" />
+        <div className="flex items-end justify-center gap-3 pb-2">
+          <div className="flex flex-col items-center">
+            <div className="w-14 h-14 rounded-full bg-white mb-2" />
+            <div className="w-20 h-16 bg-white rounded-t-xl" />
+            <div className="h-3 bg-white rounded w-16 mt-2" />
+          </div>
+          <div className="flex flex-col items-center -mt-2">
+            <div className="w-16 h-16 rounded-full bg-white mb-2" />
+            <div className="w-24 h-20 bg-white rounded-t-xl" />
+            <div className="h-3 bg-white rounded w-20 mt-2" />
+          </div>
+          <div className="flex flex-col items-center">
+            <div className="w-14 h-14 rounded-full bg-white mb-2" />
+            <div className="w-20 h-12 bg-white rounded-t-xl" />
+            <div className="h-3 bg-white rounded w-16 mt-2" />
+          </div>
+        </div>
+      </div>
+      <div className="space-y-2">
+        <div className="h-4 bg-white rounded w-20" />
+        {[1, 2, 3, 4, 5].map((i) => (
+          <div key={i} className="bg-white rounded-xl p-3 flex items-center gap-3 shadow-sm">
+            <div className="h-4 bg-[#F5F2FF] rounded w-6" />
+            <div className="w-10 h-10 rounded-full bg-[#F5F2FF]" />
+            <div className="flex-1 space-y-2">
+              <div className="h-3 bg-[#F5F2FF] rounded w-1/2" />
+              <div className="h-3 bg-[#F5F2FF] rounded w-1/3" />
+            </div>
+            <div className="space-y-2">
+              <div className="h-3 bg-[#F5F2FF] rounded w-12" />
+              <div className="h-3 bg-[#F5F2FF] rounded w-8 ml-auto" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function LeaderboardEmptyState({ label }: { label: string }) {
+  return (
+    <div className="mx-4 mt-4 flex flex-col items-center justify-center py-16 px-6 text-center bg-white border border-[#F0EBF8] rounded-2xl">
+      <div className="w-14 h-14 rounded-2xl bg-amber-50 flex items-center justify-center mb-4">
+        <MedalIcon size={28} className="text-amber-500" />
+      </div>
+      <h2 className="text-base font-bold text-[#1a1a2e]">No rankings yet</h2>
+      <p className="text-sm text-[#6B5E8A] mt-1 max-w-xs">
+        There are no leaderboard entries for {label.toLowerCase()} yet.
+      </p>
+    </div>
+  );
 }
 
 const filterTabs = [
@@ -34,11 +101,11 @@ export default function LeaderboardPage() {
   const { user } = useAuthStore();
 
   // FIX 14: Real API data
-  const { data: leaderboardData, isLoading } = useQuery({
+  const { data: leaderboardData, isLoading } = useQuery<LeaderboardEntry[]>({
     queryKey: ['leaderboard', activeFilter],
     queryFn: async () => {
-      const res = await api.get(`leaderboard?period=${activeFilter}&limit=20`);
-      return (res as unknown as { data: { data: unknown[] } })?.data?.data || [];
+      const res = await api.get<{ data: LeaderboardEntry[] }>(`leaderboard?period=${activeFilter}&limit=20`);
+      return res.data?.data || [];
     },
   });
 
@@ -59,6 +126,7 @@ export default function LeaderboardPage() {
 
   const top3 = entries.slice(0, 3);
   const rest = entries.slice(3);
+  const activeFilterLabel = filterTabs.find((tab) => tab.id === activeFilter)?.label || 'this period';
 
   return (
     <div className="min-h-screen pb-20" style={{ backgroundColor: '#F8F7FF' }}>
@@ -153,18 +221,16 @@ export default function LeaderboardPage() {
           </div>
         </div>
       ) : isLoading ? (
-        <div className="px-4 pt-4 space-y-2">
-          {[1, 2, 3].map((i) => <div key={i} className="h-16 bg-white rounded-xl animate-pulse" />)}
-        </div>
+        <LeaderboardSkeleton />
       ) : (
-        <div className="px-4 pt-8 text-center text-[#6B5E8A] text-sm font-bangla">এখনো কোনো র‍্যাঙ্কিং ডেটা নেই</div>
+        <LeaderboardEmptyState label={activeFilterLabel} />
       )}
 
       {/* Rest of Leaderboard */}
       {rest.length > 0 && (
         <div className="px-4 pt-4 space-y-2">
           <h2 className="text-sm font-bold font-bangla">র‍্যাঙ্কিং</h2>
-          {rest.map((entry: any, i: number) => {
+          {rest.map((entry, i) => {
             const badge = getBadge(entry.points || 0);
             const isUp = (entry.weeklyChange || 0) > 0;
             return (

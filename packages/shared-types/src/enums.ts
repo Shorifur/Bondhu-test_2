@@ -89,6 +89,7 @@ export enum CommunityRole {
   OWNER = 'OWNER',
   ADMIN = 'ADMIN',
   MODERATOR = 'MODERATOR',
+  SECRETARY = 'SECRETARY',
   MEMBER = 'MEMBER',
   MUTED = 'MUTED',
 }

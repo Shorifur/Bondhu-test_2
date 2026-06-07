@@ -1,5 +1,14 @@
 import { api } from '@/lib/api';
-import type { Conversation, DirectMessage } from '@bondhu/shared-types';
+import type { Conversation, ConversationParticipant, DirectMessage, UserProfile } from '@bondhu/shared-types';
+
+type ParticipantUserShape = UserProfile & {
+  profile?: UserProfile | null;
+};
+
+export function getParticipantProfile(participant?: ConversationParticipant | null): UserProfile | null {
+  const user = participant?.user as ParticipantUserShape | null | undefined;
+  return user?.profile ?? user ?? null;
+}
 
 export const chatService = {
   async getConversations() {
